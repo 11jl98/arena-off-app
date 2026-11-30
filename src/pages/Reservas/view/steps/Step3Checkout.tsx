@@ -21,6 +21,7 @@ import { useBookingFlow } from '@/hooks/useBookingFlow';
 import { CashbackService } from '@/services/cashback';
 import { PromotionsService } from '@/services/promotions';
 import { BookingsService } from '@/services/bookings';
+import { PaymentsService } from '@/services/payments';
 import { CourtsService } from '@/services/courts';
 import { ONLINE_PAYMENTS_AVAILABLE } from '@/config/featureFlags';
 import { useUserStore } from '@/store/userStore';
@@ -85,6 +86,7 @@ export const Step3Checkout: React.FC<{ onViewHistory: () => void }> = ({ onViewH
   const [selectedPromoId, setSelectedPromoId] = useState<string | null>(null);
   const [showPromoList, setShowPromoList] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [profileCompletionOnline, setProfileCompletionOnline] = useState(false);
 
   const dateStr = selectedDate ? format(selectedDate, 'yyyy-MM-dd') : '';
   const startTime = selectedSlots[0]?.startTime ?? '';
@@ -109,6 +111,16 @@ export const Step3Checkout: React.FC<{ onViewHistory: () => void }> = ({ onViewH
     queryFn: () => CashbackService.getWallet(isStaff ? currentUser?.id : undefined),
     enabled: !!currentUser,
     staleTime: 30 * 1000,
+  });
+
+  const {
+    data: paymentConfig,
+    isLoading: isPaymentConfigLoading,
+    isError: isPaymentConfigError,
+  } = useQuery({
+    queryKey: ['payment-config'],
+    queryFn: PaymentsService.getPaymentConfig,
+    staleTime: 5 * 60 * 1000,
   });
 
   const { data: availablePromos = [], isLoading: loadingPromos } = useQuery({
@@ -154,9 +166,16 @@ export const Step3Checkout: React.FC<{ onViewHistory: () => void }> = ({ onViewH
   const priceAfterPromo = activePromo?.finalPrice ?? basePriceReais;
   const courtBalance = wallet?.courtBalance ?? 0;
   const barBalance = wallet?.barBalance ?? 0;
-  const maxCashback = Math.max(0, Math.min(courtBalance, priceAfterPromo - 0.01));
+  const maxCashback = Math.max(0, Math.min(courtBalance, priceAfterPromo));
   const safeCashback = Math.min(cashbackAmount, maxCashback);
-  const finalPrice = priceAfterPromo - safeCashback;
+  const finalPrice = Math.max(0, priceAfterPromo - safeCashback);
+  const pixMinAmount = paymentConfig?.pixMinAmount ?? 5;
+  const canPayOnline =
+    ONLINE_PAYMENTS_AVAILABLE &&
+    !isPaymentConfigLoading &&
+    !isPaymentConfigError &&
+    finalPrice >= pixMinAmount &&
+    finalPrice > 0;
 
   const { mutate: confirmBooking, isPending } = useMutation({
     mutationFn: async (online: boolean) => {
@@ -181,7 +200,13 @@ export const Step3Checkout: React.FC<{ onViewHistory: () => void }> = ({ onViewH
         setCreatedBooking(booking);
       } else {
         reset();
-        showSuccess('Reserva registrada para pagamento presencial.');
+        showSuccess(
+          booking.paymentStatus === 'PAID'
+            ? safeCashback > 0
+              ? 'Reserva confirmada com cashback.'
+              : 'Reserva gratuita confirmada.'
+            : 'Reserva registrada para pagamento presencial.',
+        );
         onViewHistory();
       }
     },
@@ -199,6 +224,16 @@ export const Step3Checkout: React.FC<{ onViewHistory: () => void }> = ({ onViewH
   });
 
   const isLoading = isPending;
+
+  const startBooking = (online: boolean) => {
+    if (!isStaff && !hasRequiredProfile) {
+      setProfileCompletionOnline(online);
+      setShowProfileModal(true);
+      return;
+    }
+
+    confirmBooking(online);
+  };
 
   return (
     <div className="flex flex-col lg:flex-row gap-5">
@@ -441,10 +476,10 @@ export const Step3Checkout: React.FC<{ onViewHistory: () => void }> = ({ onViewH
       </div>
 
       <div className="flex flex-col gap-4 lg:w-96 lg:shrink-0">
-        {ONLINE_PAYMENTS_AVAILABLE && (
+        {canPayOnline && (
           <div className="flex flex-col gap-1.5">
             <button
-              onClick={() => confirmBooking(true)}
+              onClick={() => startBooking(true)}
               disabled={isLoading || !selectedSport}
               className="w-full flex items-center justify-center gap-2 bg-primary text-primary-foreground font-semibold py-3 rounded-xl text-sm disabled:opacity-60 active:scale-[0.98] transition-transform"
             >
@@ -466,6 +501,15 @@ export const Step3Checkout: React.FC<{ onViewHistory: () => void }> = ({ onViewH
           </div>
         )}
 
+        {ONLINE_PAYMENTS_AVAILABLE && finalPrice > 0 && !canPayOnline && (
+          <p className="text-center text-xs text-muted-foreground">
+            {isPaymentConfigError
+              ? 'Não foi possível verificar o valor mínimo do PIX. Escolha pagamento presencial.'
+              : ('PIX disponível para saldos a partir de ' +
+                fmt(pixMinAmount) +
+                '. Para valores menores, escolha pagamento presencial.')}
+          </p>
+        )}
         <div className="flex gap-3">
           <button
             onClick={goBack}
@@ -476,23 +520,21 @@ export const Step3Checkout: React.FC<{ onViewHistory: () => void }> = ({ onViewH
             Voltar
           </button>
           <button
-            onClick={() => {
-              if (!isStaff && !hasRequiredProfile) {
-                setShowProfileModal(true);
-                return;
-              }
-              confirmBooking(false);
-            }}
+            onClick={() => startBooking(false)}
             disabled={isLoading || !selectedSport}
             className={cn(
               'flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm disabled:opacity-60 active:scale-[0.98] transition-transform',
-              ONLINE_PAYMENTS_AVAILABLE
+              canPayOnline
                 ? 'border border-border text-foreground font-medium'
                 : 'bg-primary text-primary-foreground font-semibold'
             )}
           >
-            <Banknote size={16} />
-            Pagar presencial
+            {finalPrice <= 0 ? <Wallet size={16} /> : <Banknote size={16} />}
+            {finalPrice <= 0
+              ? safeCashback > 0
+                ? 'Confirmar com cashback'
+                : 'Confirmar reserva'
+              : 'Pagar presencial'}
           </button>
         </div>
       </div>
@@ -502,7 +544,7 @@ export const Step3Checkout: React.FC<{ onViewHistory: () => void }> = ({ onViewH
         onClose={() => setShowProfileModal(false)}
         onSuccess={() => {
           setShowProfileModal(false);
-          confirmBooking(false);
+          confirmBooking(profileCompletionOnline);
         }}
       />
     </div>

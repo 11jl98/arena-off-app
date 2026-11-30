@@ -25,7 +25,6 @@ import { PaymentMethodSelector } from '@/pages/Reservas/components/PaymentMethod
 import { PixPaymentPanel } from '@/pages/Reservas/components/PixPaymentPanel';
 import { PaymentsService } from '@/services/payments';
 import { CashbackService } from '@/services/cashback';
-import { BookingsService } from '@/services/bookings';
 import { useNotify } from '@/hooks/useNotify';
 import { isOnlinePayment, getBookingPaymentLabel } from '@/utils/helpers/booking.helper';
 import { getPaymentErrorMessage } from '@/utils/helpers/payment.helper';
@@ -57,7 +56,7 @@ export const Step4Payment: React.FC<{ onViewHistory?: () => void }> = ({ onViewH
   const { createdBooking, reset, paymentData, setPaymentData, updateCreatedBooking, setStep } =
     useBookingFlow();
   const queryClient = useQueryClient();
-  const { success: showSuccess, error: showError } = useNotify();
+  const { error: showError } = useNotify();
   const { isSupported, requestPermissionAndSubscribe } = usePushSubscription();
 
   const { data: cashbackConfig } = useQuery({
@@ -75,7 +74,6 @@ export const Step4Payment: React.FC<{ onViewHistory?: () => void }> = ({ onViewH
   const [cashbackPurpose, setCashbackPurpose] = useState<CashbackPurposeOption>('COURT');
   const initiatingRef = useRef(false);
   const [initiating, setInitiating] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
   const [showPushBanner, setShowPushBanner] = useState(() => {
     if (typeof window === 'undefined') return false;
     if (!isSupported) return false;
@@ -150,26 +148,6 @@ export const Step4Payment: React.FC<{ onViewHistory?: () => void }> = ({ onViewH
     }
   };
 
-  const handleCancel = async () => {
-    if (!createdBooking || cancelling) return;
-    setCancelling(true);
-    try {
-      await BookingsService.cancelBooking(createdBooking.id);
-      showSuccess('Reserva cancelada. O horário foi liberado.');
-      queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
-      queryClient.invalidateQueries({ queryKey: ['booking', createdBooking.id] });
-      queryClient.invalidateQueries({ queryKey: ['booking-poll', createdBooking.id] });
-      setPaymentData(null);
-      setPhase('expired');
-    } catch (err) {
-      showError(
-        getPaymentErrorMessage(err, 'Erro ao cancelar a reserva. Tente novamente.')
-      );
-    } finally {
-      setCancelling(false);
-    }
-  };
-
   if (!createdBooking) return null;
 
   const showCountdownBanner =
@@ -178,33 +156,24 @@ export const Step4Payment: React.FC<{ onViewHistory?: () => void }> = ({ onViewH
   return (
     <div className="flex flex-col items-center gap-5 py-4 animate-fade-in">
       {showCountdownBanner && (
-        <div className="w-full max-w-md flex items-center justify-between gap-3 bg-card border border-border rounded-2xl px-4 py-3">
+        <div className="w-full max-w-md flex flex-col gap-2 bg-card border border-border rounded-2xl px-4 py-3">
           <div className="flex items-center gap-2 text-sm">
             {countdownExpired ? (
               <>
-                <Loader2 size={15} className="animate-spin text-primary" />
-                <span className="text-muted-foreground">Consultando o status da reserva...</span>
+                <Loader2 size={15} className="animate-spin text-primary shrink-0" />
+                <span className="text-muted-foreground">Prazo encerrado. Estamos verificando o pagamento...</span>
               </>
             ) : (
               <>
-                <Clock size={15} className="text-primary" />
+                <Clock size={15} className="text-primary shrink-0" />
                 <span className="text-muted-foreground">Tempo para pagar</span>
                 <span className="font-mono font-bold tabular-nums text-foreground">{countdown}</span>
               </>
             )}
           </div>
-          <button
-            onClick={handleCancel}
-            disabled={cancelling}
-            className="flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400 disabled:opacity-60"
-          >
-            {cancelling ? (
-              <Loader2 size={13} className="animate-spin" />
-            ) : (
-              <XCircle size={13} />
-            )}
-            Cancelar reserva
-          </button>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Se o pagamento não for concluído até o fim do prazo, a reserva será cancelada automaticamente. A atualização pode levar até 2 minutos.
+          </p>
         </div>
       )}
 
@@ -266,7 +235,7 @@ export const Step4Payment: React.FC<{ onViewHistory?: () => void }> = ({ onViewH
           <h3 className="font-semibold text-foreground">Pagamento online indisponível</h3>
           <p className="text-sm text-muted-foreground">
             As formas de pagamento online estão temporariamente desativadas. Tente novamente em
-            alguns minutos ou cancele a reserva para liberar o horário.
+            alguns minutos. A reserva pendente será cancelada automaticamente ao fim do prazo para pagamento.
           </p>
         </div>
       )}

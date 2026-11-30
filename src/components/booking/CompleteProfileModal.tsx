@@ -117,9 +117,9 @@ export const CompleteProfileModal: React.FC<CompleteProfileModalProps> = ({
           {/* Info banner */}
           <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-2xl px-4 py-3">
             <p className="text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
-              Para pagar <span className="font-semibold">presencialmente</span>, precisamos do
-              seu <span className="font-semibold">CPF</span> e{' '}
-              <span className="font-semibold">telefone de contato</span> para confirmar sua reserva.
+              Para concluir, precisamos do seu{' '}
+              <span className="font-semibold">CPF</span> e{' '}
+              <span className="font-semibold">telefone de contato</span>.
             </p>
           </div>
 

@@ -7,6 +7,10 @@ export const PaymentsService = {
     return httpClient.post<InitiatePaymentResponse>('/payments/initiate', payload);
   },
 
+  async getPaymentConfig(): Promise<{ pixMinAmount: number }> {
+    return httpClient.get<{ pixMinAmount: number }>('/payments/config');
+  },
+
   async getPublicKey(): Promise<{ publicKey: string }> {
     return httpClient.get<{ publicKey: string }>('/payments/public-key');
   },
