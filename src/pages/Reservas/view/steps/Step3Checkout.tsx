@@ -496,6 +496,7 @@ export const Step3Checkout: React.FC<{ onViewHistory: () => void }> = ({ onViewH
               )}
             </button>
             <p className="text-center text-xs text-muted-foreground px-2">
+              <strong className="block font-semibold text-primary">Pague online com PIX e ganhe cashback.</strong>
               Ao pagar agora, o horário fica reservado até a confirmação do pagamento.
             </p>
           </div>
