@@ -56,7 +56,7 @@ function handleSlotClick(
   }
 
   const range = allSlots.slice(startIdx, clickedIdx + 1);
-  const allAvailable = range.every((s) => s.available);
+  const allAvailable = range.every((s, i) => s.available && (i === 0 || range[i - 1].endTime === s.startTime));
   setSelectedSlots(allAvailable ? range : [slot]);
 }
 
