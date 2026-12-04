@@ -26,7 +26,7 @@ interface AvailableSlotsResponse {
 
 export const BookingsService = {
   async createBooking(payload: CreateBookingPayload): Promise<Booking> {
-    return httpClient.post<Booking>('/bookings', payload);
+    return httpClient.post<Booking>('/bookings?channel=app', payload);
   },
 
   async listMyBookings(params?: ListBookingsParams): Promise<Booking[]> {
@@ -64,12 +64,12 @@ export const BookingsService = {
   async getAvailableSlots(params: AvailableSlotsParams): Promise<AvailableSlot[]> {
     const res = await httpClient.get<AvailableSlotsResponse>(
       '/bookings/available-slots',
-      { params: { courtId: params.courtId, date: params.date } }
+      { params: { channel: 'app', courtId: params.courtId, date: params.date } }
     );
     return res.slots ?? [];
   },
 
   async checkAvailability(payload: CheckAvailabilityPayload): Promise<{ available: boolean }> {
-    return httpClient.post<{ available: boolean }>('/bookings/check-availability', payload);
+    return httpClient.post<{ available: boolean }>('/bookings/check-availability?channel=app', payload);
   },
 };

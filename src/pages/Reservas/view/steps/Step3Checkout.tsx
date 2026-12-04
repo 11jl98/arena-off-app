@@ -216,7 +216,7 @@ export const Step3Checkout: React.FC<{ onViewHistory: () => void }> = ({ onViewH
         queryClient.invalidateQueries({ queryKey: ['slots', selectedCourt?.id, dateStr] });
         setSelectedSlots([]);
         setStep(2);
-        showError('Este horário foi reservado por outra pessoa agora mesmo. Escolha outro horário.');
+        showError('Os horários disponíveis mudaram. Escolha outro horário.');
       } else {
         showError(err.message || 'Erro ao criar reserva. Tente novamente.');
       }
